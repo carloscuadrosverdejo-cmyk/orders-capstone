@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders-worker
+  namespace: orders
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: orders-worker }
+  template:
+    metadata:
+      labels: { app: orders-worker }
+    spec:
+      serviceAccountName: orders-ksa        # misma KSA / Workload Identity
+      containers:
+        # --- El worker (misma imagen, otro comando) ---
+        - name: worker
+          image: us-central1-docker.pkg.dev/rutaclara-514519/orders/orders:v1
+          command: ["npm", "run", "worker"]
+          env:
+            - { name: DB_HOST, value: "127.0.0.1" }
+            - { name: DB_PORT, value: "5432" }
+            - { name: DB_USER, value: "orders" }
+            - { name: DB_NAME, value: "orders" }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: password }
+            - { name: PUBSUB_SUBSCRIPTION, value: "order-created-worker" }
+            - { name: OTEL_SERVICE_NAME, value: "orders-worker" }
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits:   { cpu: "250m", memory: "256Mi" }
+        # --- Cloud SQL Auth Proxy (sidecar) ---
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.11.4
+          args:
+            - "--port=5432"
+            - "rutaclara-514519:us-central1:orders-db"
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
