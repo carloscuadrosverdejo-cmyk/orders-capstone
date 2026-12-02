@@ -15,7 +15,7 @@ spec:
       containers:
         # --- La API ---
         - name: api
-          image: us-central1-docker.pkg.dev/rutaclara-514519/orders/orders:v1
+          image: us-central1-docker.pkg.dev/rutaclara-514519/orders/orders:v2
           command: ["npm", "run", "api"]
           ports:
             - containerPort: 8080

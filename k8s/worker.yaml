@@ -15,7 +15,7 @@ spec:
       containers:
         # --- El worker (misma imagen, otro comando) ---
         - name: worker
-          image: us-central1-docker.pkg.dev/rutaclara-514519/orders/orders:v1
+          image: us-central1-docker.pkg.dev/rutaclara-514519/orders/orders:v2
           command: ["npm", "run", "worker"]
           env:
             - { name: DB_HOST, value: "127.0.0.1" }
