@@ -52,14 +52,44 @@ resource "google_pubsub_topic" "order_created" {
   name = "order-created"
 }
 
+# Dead-letter topic: a donde van los mensajes "veneno" tras N intentos fallidos
+resource "google_pubsub_topic" "order_created_dlq" {
+  name = "order-created-dlq"
+}
+
+# Datos del proyecto (para el service agent de Pub/Sub)
+data "google_project" "this" {}
+
 resource "google_pubsub_subscription" "worker" {
   name                 = "order-created-worker"
   topic                = google_pubsub_topic.order_created.name
   ack_deadline_seconds = 20
-  # Dead-letter: a donde van los mensajes "veneno" tras varios intentos fallidos
+
+  # Backoff entre reintentos (NO es el dead-letter)
   retry_policy {
     minimum_backoff = "10s"
+    maximum_backoff = "600s"
   }
+
+  # Dead-letter REAL: tras 5 intentos fallidos, el mensaje va al topic DLQ
+  dead_letter_policy {
+    dead_letter_topic     = google_pubsub_topic.order_created_dlq.id
+    max_delivery_attempts = 5
+  }
+}
+
+# GOTCHA: el service agent de Pub/Sub necesita permisos para mover mensajes al DLQ.
+# Sin esto, el dead-letter falla en silencio.
+resource "google_pubsub_topic_iam_member" "dlq_publisher" {
+  topic  = google_pubsub_topic.order_created_dlq.name
+  role   = "roles/pubsub.publisher"
+  member = "serviceAccount:service-${data.google_project.this.number}@gcp-sa-pubsub.iam.gserviceaccount.com"
+}
+
+resource "google_pubsub_subscription_iam_member" "dlq_subscriber" {
+  subscription = google_pubsub_subscription.worker.name
+  role         = "roles/pubsub.subscriber"
+  member       = "serviceAccount:service-${data.google_project.this.number}@gcp-sa-pubsub.iam.gserviceaccount.com"
 }
 
 # ---------- Service Account de los workloads (Workload Identity) ----------
