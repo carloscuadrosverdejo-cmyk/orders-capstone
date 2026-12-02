@@ -1,0 +1,64 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write   # necesario para Workload Identity Federation (OIDC)
+
+env:
+  PROJECT_ID: rutaclara-514519
+  REGION: us-central1
+  IMAGE: us-central1-docker.pkg.dev/rutaclara-514519/orders/orders
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # --- Seguridad shift-left: IaC con Checkov ---
+      - name: Checkov (Terraform)
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform
+          soft_fail: true   # en el lab reporta sin bloquear
+
+      # --- Auth a GCP SIN key (Workload Identity Federation) ---
+      - name: Auth GCP (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SA }}
+
+      - name: Setup gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      # --- Build + push de la imagen (tag = SHA del commit, inmutable) ---
+      - name: Build & Push
+        run: |
+          gcloud builds submit --tag "$IMAGE:${GITHUB_SHA}" .
+
+      # --- Seguridad: escanear la imagen con Trivy ---
+      - name: Trivy (imagen)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          exit-code: '0'    # en el lab reporta sin bloquear
+
+      # --- Deploy a GKE ---
+      - name: Get GKE credentials
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: orders-cluster
+          location: us-central1-a
+
+      - name: Deploy
+        run: |
+          kubectl set image deployment/orders-api    api=$IMAGE:${GITHUB_SHA}    -n orders
+          kubectl set image deployment/orders-worker worker=$IMAGE:${GITHUB_SHA} -n orders
+          kubectl rollout status deployment/orders-api    -n orders --timeout=120s
+          kubectl rollout status deployment/orders-worker -n orders --timeout=120s
