@@ -28,8 +28,8 @@ spec:
             - { name: PUBSUB_SUBSCRIPTION, value: "order-created-worker" }
             - { name: OTEL_SERVICE_NAME, value: "orders-worker" }
           resources:
-            requests: { cpu: "100m", memory: "128Mi" }
-            limits:   { cpu: "250m", memory: "256Mi" }
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits:   { cpu: "200m", memory: "192Mi" }
         # --- Cloud SQL Auth Proxy (sidecar) ---
         - name: cloud-sql-proxy
           image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.11.4
@@ -37,4 +37,4 @@ spec:
             - "--port=5432"
             - "rutaclara-514519:us-central1:orders-db"
           resources:
-            requests: { cpu: "50m", memory: "64Mi" }
+            requests: { cpu: "25m", memory: "32Mi" }

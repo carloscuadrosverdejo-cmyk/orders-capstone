@@ -4,7 +4,7 @@ metadata:
   name: orders-api
   namespace: orders
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels: { app: orders-api }
   template:
@@ -38,8 +38,8 @@ spec:
             initialDelaySeconds: 10
             periodSeconds: 10
           resources:
-            requests: { cpu: "100m", memory: "128Mi" }
-            limits:   { cpu: "250m", memory: "256Mi" }
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits:   { cpu: "200m", memory: "192Mi" }
         # --- Cloud SQL Auth Proxy (sidecar) ---
         # Conecta a Cloud SQL por el connection name, autenticando con la GSA (IAM),
         # y expone 127.0.0.1:5432 a la API. Sin password en la red, sin IP publica abierta.
@@ -49,7 +49,7 @@ spec:
             - "--port=5432"
             - "rutaclara-514519:us-central1:orders-db"
           resources:
-            requests: { cpu: "50m", memory: "64Mi" }
+            requests: { cpu: "25m", memory: "32Mi" }
 ---
 apiVersion: v1
 kind: Service
