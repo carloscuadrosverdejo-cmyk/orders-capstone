@@ -1,0 +1,6 @@
+# NUNCA commitear state ni tfvars (secretos + concurrencia)
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfvars
