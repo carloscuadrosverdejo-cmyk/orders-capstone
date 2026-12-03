@@ -41,11 +41,12 @@ jobs:
         run: |
           gcloud builds submit --tag "$IMAGE:${GITHUB_SHA}" .
 
-      # --- Seguridad: escanear la imagen con Trivy ---
-      - name: Trivy (imagen)
-        uses: aquasecurity/trivy-action@0.28.0
+      # --- Seguridad: escanear dependencias/código con Trivy ---
+      - name: Trivy (dependencias)
+        uses: aquasecurity/trivy-action@master
         with:
-          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          scan-type: fs
+          scan-ref: .
           severity: HIGH,CRITICAL
           exit-code: '0'    # en el lab reporta sin bloquear
 
