@@ -8,7 +8,7 @@ const app = express();
 app.use(express.json());
 
 // Health check para las probes de Kubernetes
-app.get('/healthz', (_req, res) => res.json({ status: 'ok' }));
+app.get('/healthz', (_req, res) => res.json({ status: 'ok', version: 'v3-canary' }));
 
 // Crear orden
 app.post('/orders', async (req, res) => {
