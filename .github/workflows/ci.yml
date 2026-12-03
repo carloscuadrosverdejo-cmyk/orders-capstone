@@ -60,9 +60,18 @@ jobs:
           cluster_name: orders-cluster
           location: us-central1-a
 
+      - name: Install Argo Rollouts plugin
+        run: |
+          curl -sSL -o /tmp/kubectl-argo-rollouts https://github.com/argoproj/argo-rollouts/releases/latest/download/kubectl-argo-rollouts-linux-amd64
+          chmod +x /tmp/kubectl-argo-rollouts
+          sudo mv /tmp/kubectl-argo-rollouts /usr/local/bin/kubectl-argo-rollouts
+
       - name: Deploy
         run: |
-          kubectl set image deployment/orders-api    api=$IMAGE:${GITHUB_SHA}    -n orders
+          # API: canary con Argo Rollouts
+          kubectl argo rollouts set image orders-api api=$IMAGE:${GITHUB_SHA} -n orders
+          # Worker: Deployment normal (rolling update)
           kubectl set image deployment/orders-worker worker=$IMAGE:${GITHUB_SHA} -n orders
-          kubectl rollout status deployment/orders-api    -n orders --timeout=120s
+          # Espera a que ambos terminen
+          kubectl argo rollouts status orders-api -n orders --timeout 300s
           kubectl rollout status deployment/orders-worker -n orders --timeout=120s

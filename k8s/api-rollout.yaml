@@ -1,0 +1,55 @@
+# La API como Argo Rollout (canary) en vez de Deployment.
+# Mismo pod (API + Cloud SQL Proxy), pero con estrategia canary.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: orders-api
+  namespace: orders
+spec:
+  replicas: 2
+  strategy:
+    canary:
+      steps:
+        - setWeight: 50       # 50% del trafico a la version nueva
+        - pause: { duration: 30 }   # observa 30s, luego promueve solo al 100%
+  selector:
+    matchLabels: { app: orders-api }
+  template:
+    metadata:
+      labels: { app: orders-api }
+    spec:
+      serviceAccountName: orders-ksa
+      containers:
+        - name: api
+          image: us-central1-docker.pkg.dev/rutaclara-514519/orders/orders:v2
+          command: ["npm", "run", "api"]
+          ports:
+            - containerPort: 8080
+          env:
+            - { name: DB_HOST, value: "127.0.0.1" }
+            - { name: DB_PORT, value: "5432" }
+            - { name: DB_USER, value: "orders" }
+            - { name: DB_NAME, value: "orders" }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: db-credentials, key: password }
+            - { name: PUBSUB_TOPIC, value: "order-created" }
+            - { name: OTEL_SERVICE_NAME, value: "orders-api" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: "50m", memory: "64Mi" }
+            limits:   { cpu: "200m", memory: "192Mi" }
+        - name: cloud-sql-proxy
+          image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.11.4
+          args:
+            - "--port=5432"
+            - "rutaclara-514519:us-central1:orders-db"
+          resources:
+            requests: { cpu: "25m", memory: "32Mi" }
