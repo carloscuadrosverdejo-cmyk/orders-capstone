@@ -68,8 +68,10 @@ jobs:
 
       - name: Deploy
         run: |
-          # API: canary con Argo Rollouts
-          kubectl argo rollouts set image orders-api api=$IMAGE:${GITHUB_SHA} -n orders
+          # API: inyecta el SHA como tag de imagen Y como service.version, y aplica (dispara canary)
+          sed -e "s|orders:v2|orders:${GITHUB_SHA}|g" \
+              -e "s|service.version=v2|service.version=${GITHUB_SHA}|g" \
+              k8s/api-rollout.yaml | kubectl apply -f -
           # Worker: Deployment normal (rolling update)
           kubectl set image deployment/orders-worker worker=$IMAGE:${GITHUB_SHA} -n orders
           # Espera a que ambos terminen
